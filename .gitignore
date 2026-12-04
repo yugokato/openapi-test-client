@@ -170,3 +170,5 @@ tests/**/_*/**
 
 # pacts
 tests/**/pacts/*.json
+
+.claude/

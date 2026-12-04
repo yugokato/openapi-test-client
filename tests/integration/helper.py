@@ -9,9 +9,10 @@ import sys
 import tempfile
 import weakref
 from contextlib import nullcontext
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Self
+from typing import TYPE_CHECKING, Any, Self, Unpack
 
 import httpcore2
 import httpx2
@@ -24,10 +25,58 @@ from pytest import FixtureRequest, TempPathFactory
 
 from openapi_test_client import _PACKAGE_DIR, logger
 from openapi_test_client.clients.demo_app import DemoAppAPIClient
+from openapi_test_client.clients.demo_app.api.base import DemoAppBaseAPI
+from openapi_test_client.libraries import endpoint
 from openapi_test_client.libraries.base.api_client import OpenAPIClient
+from openapi_test_client.libraries.types import Kwargs, RestResponse
 
 if TYPE_CHECKING:
     from api_client_core import EndpointFunc
+
+
+@dataclass
+class TypedUser:
+    """A demo app user, limited to the fields the typed response tests read"""
+
+    id: int
+    first_name: str
+    email: str
+
+    @classmethod
+    def seeded(cls, user_id: int) -> Self:
+        """Return a user the demo app starts with
+
+        :param user_id: ID of the user
+        """
+        return cls(id=user_id, first_name=f"first_name_{user_id}", email=f"user{user_id}@demo.app.net")
+
+
+@dataclass
+class MismatchedUser:
+    """A model no user data matches"""
+
+    nonexistent_field: str
+
+
+class TypedUsersAPI(DemoAppBaseAPI):
+    """User APIs with typed responses. The demo client doesn't expose this class"""
+
+    TAGs = ("Users",)
+
+    @endpoint.get("/v1/users/{user_id}")
+    def get_user(self, user_id: int, /, **kwargs: Unpack[Kwargs]) -> RestResponse[TypedUser]:
+        """Get user"""
+        ...
+
+    @endpoint.get("/v1/users")
+    def get_users(self, **kwargs: Unpack[Kwargs]) -> RestResponse[list[TypedUser]]:
+        """Get users"""
+        ...
+
+    @endpoint.get("/v1/users/{user_id}")
+    def get_mismatched_user(self, user_id: int, /, **kwargs: Unpack[Kwargs]) -> RestResponse[MismatchedUser]:
+        """Get user, declaring a model the response data doesn't match"""
+        ...
 
 
 class DemoAppPortManager:

@@ -23,6 +23,7 @@ from api_client_core.types import (
     MultipartFormData,
     ParamAnnotationType,
     Query,
+    ResponseModelError,
     RestResponse,
     Unset,
 )
@@ -51,6 +52,7 @@ __all__ = [
     "ParamModel",
     "PydanticModel",
     "Query",
+    "ResponseModelError",
     "RestResponse",
     "UncacheableLiteralArg",
     "Unset",

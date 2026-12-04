@@ -70,10 +70,11 @@ wheels = [
 
 [[package]]
 name = "api-client-core"
-version = "0.1.dev76"
-source = { git = "https://github.com/yugokato/api-client-core#1921129de8b29c79ee3c5cd185e46807d4c58d27" }
+version = "0.1.dev91"
+source = { git = "https://github.com/yugokato/api-client-core#c44b05a348cc2744517bd19215824d72229fb962" }
 dependencies = [
     { name = "common-libs", extra = ["http3", "rest-client"] },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
 
 [package.optional-dependencies]
@@ -82,6 +83,9 @@ cli-completion = [
 ]
 mcp = [
     { name = "mcp" },
+]
+pydantic = [
+    { name = "pydantic" },
 ]
 
 [[package]]
@@ -315,7 +319,7 @@ wheels = [
 [[package]]
 name = "common-libs"
 version = "0.0.0"
-source = { git = "https://github.com/yugokato/common-libs#e9532640b2052049074023bdfe007a8f665553ac" }
+source = { git = "https://github.com/yugokato/common-libs#c89419a181f91d17abe5809801c75b982173bd88" }
 dependencies = [
     { name = "filelock" },
     { name = "python-dotenv" },
@@ -329,6 +333,7 @@ http3 = [
 ]
 rest-client = [
     { name = "httpx2", extra = ["http2"] },
+    { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
 
 [[package]]
@@ -1329,7 +1334,7 @@ wheels = [
 name = "openapi-test-client"
 source = { editable = "." }
 dependencies = [
-    { name = "api-client-core", extra = ["cli-completion", "mcp"] },
+    { name = "api-client-core", extra = ["cli-completion", "mcp", "pydantic"] },
     { name = "inflect" },
     { name = "phonenumbers" },
     { name = "pydantic", extra = ["email"] },
@@ -1375,7 +1380,7 @@ tox = [
 
 [package.metadata]
 requires-dist = [
-    { name = "api-client-core", extras = ["cli-completion", "mcp"], git = "https://github.com/yugokato/api-client-core" },
+    { name = "api-client-core", extras = ["cli-completion", "mcp", "pydantic"], git = "https://github.com/yugokato/api-client-core" },
     { name = "fastapi", extras = ["standard"], marker = "extra == 'app'", specifier = "~=0.141.1" },
     { name = "inflect", specifier = "==7.0.0" },
     { name = "phonenumbers", specifier = "~=9.0.1" },

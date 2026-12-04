@@ -43,7 +43,8 @@ work on, and the test client will provide everything needed for testing APIs.
 > If you would like to expand the client's use case beyond testing, you can optionally enable "validation mode" to make 
 > it partially behave like an SDK. When validation mode is enabled, your request payload will be validated in 
 > Pydantic strict mode on the client side.  
-> Please note that validation against response is not currently supported.
+> Validation mode does not validate responses. To convert and validate response data, you can opt in per API
+> function with [typed responses](#typed-responses).
 
 
 
@@ -134,7 +135,7 @@ This update functionality primarily focuses on reflecting the latest OpenAPI spe
 - Currently missing API functions and parameter models (a new function will be added as "*\_unnamed_endpoint_{idx}*")
 - Currently missing API classes (this requires `-A` option)
 
-Anything else, (eg. API class/function names, function body, decorators applied on API functions, etc.) will remain 
+Anything else, (eg. API class/function names, `RestResponse[...]` return annotations, function body, decorators applied on API functions, etc.) will remain 
 intact so that updated client code won't break your existing test code.
 
 > [!TIP]
@@ -342,6 +343,41 @@ However, if you need to implement custom logic for making an API request for spe
 > [!TIP]
 > - If you only need to add extra behavior before or after the request, consider using decorators or request hooks instead
 > - If your custom logic needs to `await` other coroutines (e.g. making additional async requests), define the function with `async def` instead of `def`
+
+### Typed responses
+By default, `r.response` is the decoded response data as is (a `dict`, a `list`, etc.). You can opt in per API function to get it as a specific type by changing its return annotation to `RestResponse[T]`. For example:
+
+```python
+from dataclasses import dataclass
+
+
+@dataclass
+class User:
+    id: int
+    first_name: str
+    last_name: str
+    email: str
+```
+
+```python
+@endpoint.get("/v1/users/{user_id}")
+def get_user(self, user_id: int, /, **kwargs: Unpack[Kwargs]) -> RestResponse[User]:
+    """Get user"""
+    ...
+```
+
+```pycon
+>>> r = client.users.get_user(1)
+>>> r.response
+User(id=1, first_name='first_name_1', last_name='last_name_1', email='user1@demo.app.net')
+```
+
+- The data is converted when `r.response` is first read. If it doesn't match `T`, reading it raises `ResponseModelError`. The API call itself doesn't fail
+- Non-2xx responses are not converted, so check `r.ok` first
+- Define your models outside the client's `models/` directory, which is regenerated on update, and import them at runtime (not only under `TYPE_CHECKING`)
+- Write the annotation directly as `RestResponse[...]`, which the `update` command keeps. Don't use an alias, a quoted annotation, or a union such as `RestResponse[User] | None`, and don't add a comment after the closing `:`. `update` can damage the code that follows in those cases
+
+See [Typed Responses](https://github.com/yugokato/api-client-core#typed-responses) in the API Client Core README for details such as strict mode, field aliases, and empty responses.
 
 ### Decorators
 To extend the default API call logic, you can apply decorators on an API function. Note that each decorator MUST be decorated with `@endpoint.decorator` for it to work properly.  

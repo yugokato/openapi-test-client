@@ -289,6 +289,66 @@ class TestUpdateEndpointFunction:
         assert len(async_kws) == num_available_endpoints
         assert async_kws.count("async ") == 1
 
+    @pytest.mark.parametrize(
+        ("data_type", "is_wrapped"),
+        [(dict[str, int], False), (tuple[(int,) * 30], True)],
+        ids=["one_line_annotation", "wrapped_annotation"],
+    )
+    @pytest.mark.parametrize("func_index", [0, -1], ids=["first_func", "last_func"])
+    def test_update_endpoint_function_when_return_annotation_is_typed(
+        self,
+        temp_api_client: OpenAPIClient,
+        openapi_specs: dict[str, Any],
+        func_index: int,
+        data_type: Any,
+        is_wrapped: bool,
+    ) -> None:
+        """Test that `update_endpoint_functions()` keeps a typed return annotation a user added, including one that
+        gets wrapped across lines, without damaging any endpoint function
+        """
+        NewAPIClass = do_generate_api_class(temp_api_client, "TestSomethingAPI", add_endpoint_functions=True)
+        api_cls_file_path = Path(inspect.getfile(NewAPIClass))
+        original_code = api_cls_file_path.read_text()
+        func_def_regex = r"def (\w+)\("
+        func_names = re.findall(func_def_regex, original_code)
+        typed_func_name = func_names[func_index]
+
+        # Simulate a user manually typing the return annotation of one endpoint function
+        annotation = f"RestResponse[{data_type}]"
+        typed_code, num_replaced = re.subn(
+            rf"(def {typed_func_name}\(.*?-> )RestResponse:",
+            rf"\g<1>{annotation}:",
+            original_code,
+            count=1,
+            flags=re.DOTALL,
+        )
+        assert num_replaced == 1, f"Could not add a typed return annotation to `{typed_func_name}`"
+        api_cls_file_path.write_text(typed_code)
+
+        endpoint_param_to_add = "new_param"
+        updated_openapi_specs = helper.generate_updated_specs(
+            openapi_specs, endpoint_param_to_add=endpoint_param_to_add, model_param_to_delete="additional_info"
+        )
+
+        # The second run parses the code as the first run formatted it, and has nothing left to update
+        api_class = NewAPIClass
+        for is_update_expected in (True, False):
+            result = update_endpoint_functions(api_class, updated_openapi_specs, add_missing_endpoints=True)
+            assert result is is_update_expected, f"Unexpected update result: {result}"
+
+            api_class = reload_obj(api_class)
+            updated_code = api_cls_file_path.read_text()
+            assert re.findall(func_def_regex, updated_code) == func_names, "Endpoint functions were lost or added"
+            return_annotation = inspect.signature(getattr(api_class, typed_func_name)).return_annotation
+            assert get_args(return_annotation) == (data_type,), "The typed return annotation was not kept"
+            for func_name in func_names:
+                params = inspect.signature(getattr(api_class, func_name)).parameters
+                assert endpoint_param_to_add in params, f"The signature of `{func_name}` was not updated"
+            is_on_one_line = f"-> {annotation}:" in updated_code
+            assert is_on_one_line is not is_wrapped, (
+                "The annotation does not have the layout this case is meant to cover"
+            )
+
 
 class TestGenerateApiClient:
     """Tests for generate_api_client()"""
